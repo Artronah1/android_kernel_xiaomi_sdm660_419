@@ -61,14 +61,25 @@ w() {
 # device that is never filled costs only the compressed bytes actually stored
 # (~4.3x zstd observed). The bigger window is the point - the app set gets a
 # budget it does not exhaust, so reclaim throttles instead of the system
-# stalling once swap fills. Rebuilt only when the geometry is wrong, so a
-# re-run on the already-correct device is a no-op (no needless swapoff).
+# stalling once swap fills.
+#
+# CAVEAT (kernel side): disksize_store() in this tree honours the cmdline
+# zram.resize= switch and otherwise FORCES 2 GiB, ignoring what we write to
+# sysfs. So asking for 3 GiB here only takes effect once the kernel is fixed
+# (or booted with zram.resize=3); until then we must not tear down working
+# swap chasing a geometry we cannot set.
 ZRAM_SIZE=3221225472   # 3 GiB
 setup_zram() {
     cur="$(cat $ZRAM/disksize 2>/dev/null)"
     active="$(grep -c "zram0" /proc/swaps 2>/dev/null)"
-    if [ "$cur" = "$ZRAM_SIZE" ] && [ "$active" = "1" ]; then
+
+    if [ "$active" = "1" ] && [ "$cur" = "$ZRAM_SIZE" ]; then
         log "zram already 3G/zstd and active"
+    elif [ "$active" = "1" ]; then
+        # Kernel pins the disksize (see CAVEAT). Swapping out an active device
+        # would drop every swapped page into RAM for nothing - keep the working
+        # swap and report the mismatch once per boot.
+        log "zram: kernel pins $cur, wanted $ZRAM_SIZE - keeping active swap"
     else
         for dev in $(awk '/^\//{print $1}' /proc/swaps 2>/dev/null); do
             swapoff "$dev" 2>/dev/null
@@ -80,7 +91,10 @@ setup_zram() {
         [ -e /sys/kernel/slab/zspage ]   && echo 0 > /sys/kernel/slab/zspage/store_user
         mkswap $ZRAM_DEV 2>/dev/null
         swapon -p 32758 $ZRAM_DEV 2>/dev/null
-        log "zram rebuilt: $(cat $ZRAM/disksize) $(cat $ZRAM/comp_algorithm)"
+        new="$(cat $ZRAM/disksize 2>/dev/null)"
+        log "zram rebuilt: $new $(cat $ZRAM/comp_algorithm)"
+        [ "$new" = "$ZRAM_SIZE" ] || log "zram WARN: kernel forced $new (wanted $ZRAM_SIZE)"
+        [ "$(grep -c zram0 /proc/swaps)" = "1" ] || log "zram ERROR: swap not active after rebuild"
     fi
     # zram is random-access: disable read-ahead
     [ -e $ZRAM/queue/read_ahead_kb ] && echo 0 > $ZRAM/queue/read_ahead_kb 2>/dev/null
