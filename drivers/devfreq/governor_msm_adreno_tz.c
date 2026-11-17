@@ -60,7 +60,7 @@ static DEFINE_SPINLOCK(suspend_lock);
  * Userspace can lower it at runtime, e.g.
  *   echo 1 > /sys/class/devfreq/5000000.qcom,kgsl-3d0/adrenoboost
  */
-static unsigned int adrenoboost = 3;
+static unsigned int adrenoboost = 1;
 #endif
 static u64 suspend_time;
 static u64 suspend_start;
