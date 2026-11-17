@@ -63,24 +63,30 @@ w() {
 # budget it does not exhaust, so reclaim throttles instead of the system
 # stalling once swap fills.
 #
-# CAVEAT (kernel side): disksize_store() in this tree honours the cmdline
-# zram.resize= switch and otherwise FORCES 2 GiB, ignoring what we write to
-# sysfs. So asking for 3 GiB here only takes effect once the kernel is fixed
-# (or booted with zram.resize=3); until then we must not tear down working
-# swap chasing a geometry we cannot set.
+# Who else owns zram: /vendor/bin/init.qcom.post_boot.sh configure_zram_parameters()
+# runs on sys.boot_completed and rebuilds zram0 to 50% of RAM (1.5 GiB here)
+# with its own mkswap/swapon. It fires before service.sh's boot_completed+20s
+# pass, so when we get there the device is already active at the wrong size.
+# We therefore rebuild to ZRAM_SIZE ourselves - but only while the live swap
+# is still nearly empty, because swapoff has to pull every swapped page back
+# into RAM and a resize must never be the thing that stalls the system.
 ZRAM_SIZE=3221225472   # 3 GiB
+# Below this many kB in use, a swapoff + rebuild is effectively free.
+ZRAM_REBUILD_MAX_KB=204800
+
 setup_zram() {
     cur="$(cat $ZRAM/disksize 2>/dev/null)"
     active="$(grep -c "zram0" /proc/swaps 2>/dev/null)"
+    used_kb="$(awk '$1=="/dev/block/zram0"{print $4}' /proc/swaps 2>/dev/null)"
 
     if [ "$active" = "1" ] && [ "$cur" = "$ZRAM_SIZE" ]; then
         log "zram already 3G/zstd and active"
-    elif [ "$active" = "1" ]; then
-        # Kernel pins the disksize (see CAVEAT). Swapping out an active device
-        # would drop every swapped page into RAM for nothing - keep the working
-        # swap and report the mismatch once per boot.
-        log "zram: kernel pins $cur, wanted $ZRAM_SIZE - keeping active swap"
+    elif [ "$active" = "1" ] && [ "${used_kb:-0}" -gt "$ZRAM_REBUILD_MAX_KB" ]; then
+        # Resizing now would pull every swapped page back into RAM - leave the
+        # working (smaller) swap in place rather than risk a stall.
+        log "zram: $cur wanted $ZRAM_SIZE but ${used_kb}kB in use - keeping active swap"
     else
+        [ "$active" = "1" ] && log "zram: rebuilding $cur -> $ZRAM_SIZE (${used_kb:-0}kB in use)"
         for dev in $(awk '/^\//{print $1}' /proc/swaps 2>/dev/null); do
             swapoff "$dev" 2>/dev/null
         done
