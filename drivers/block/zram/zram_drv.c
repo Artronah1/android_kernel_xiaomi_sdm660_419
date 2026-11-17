@@ -2194,11 +2194,13 @@ static ssize_t disksize_store(struct device *dev,
 	int err;
 	u32 prio;
 
+	disksize = memparse(buf, NULL);
+	if (!disksize)
+		return -EINVAL;
+
+	/* cmdline zram.resize= still wins when present */
 	if (zram_size != 0)
 		disksize = zram_size;
-
-	else
-		disksize = (u64)SZ_1G * 2;
 
 	down_write(&zram->init_lock);
 	if (init_done(zram)) {
