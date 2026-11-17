@@ -1,6 +1,6 @@
 id=artronah-tune
 name=Artronah Tuning (bouquet)
-version=2.0
-versionCode=2
+version=2.1
+versionCode=3
 author=Kirill
-description=Consolidated runtime tuning for bouquet (SD636 / 3GB / eMMC): zram 2G zstd, VM/MGLRU/KSM, eMMC kyber, GPU adrenoboost, schedutil, TCP BBR+fq, lmkd. Supersedes SkyScene. Values revert on reboot; uninstall restores stock.
+description=Consolidated runtime tuning for bouquet (SD636 / 3GB / eMMC): zram 3G zstd, VM/MGLRU/KSM, eMMC kyber, GPU adrenoboost, schedutil, TCP BBR+fq, lmkd. Supersedes SkyScene. Values revert on reboot; uninstall restores stock.

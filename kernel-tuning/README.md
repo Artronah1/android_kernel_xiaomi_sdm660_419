@@ -70,15 +70,19 @@ artronah-tune/
 переигрывает вендор. `early` — чтобы значения были верны уже после post-fs-data.
 
 ### zram
-2 ГиБ, zstd, `swapon -p 32758`. Пересоздаётся только при неверной геометрии
-(повторный прогон — no-op). Вендорский `configure_zram_parameters` при активном
-zram получает EBUSY, наш создаётся после него.
+3 ГиБ, zstd, `swapon -p 32758`. Пересоздаётся только при неверной геометрии
+(повторный прогон — no-op). Не резерв: zram хранит только реально сжатые страницы
+(наблюдаемое сжатие zstd ~4.3×), поэтому 3 ГиБ окна на 3 ГБ RAM — запас для
+многозадачности, а не занятая память. Большее окно = приложения получают бюджет,
+который не выедают, и реклейм начинает выбирать жертв вместо общих стопоров.
+Вендорский `configure_zram_parameters` при активном zram получает EBUSY, наш
+создаётся после него.
 
 ### Портируемое из SkyScene (проверено на этом ядре)
 | Параметр | Значение | Примечание |
 |---|---|---|
 | lru_gen/enabled | Y | 0444, пишем через rw |
-| lru_gen/min_ttl_ms | 1000 | у SkyScene было 0; у нас цель Artronah |
+| lru_gen/min_ttl_ms | 2000 | у SkyScene было 0; у нас цель Artronah |
 | swap/vma_ra_enabled | true | 0444, пишем через rw |
 | compaction_proactiveness | 0 | |
 | compact_unevictable_allowed | 0 | |
@@ -90,6 +94,7 @@ zram получает EBUSY, наш создаётся после него.
 | mem_sleep / pm_freeze_timeout | deep / 1000 | suspend-to-RAM |
 | kswapd/oom_reaper/kcompactd affinity | `ff` + nice -2 | 2-кластерная топология → `ff` |
 | lmkd device_config | swap_compression_ratio=5, thrashing_limit_critical=85, max_cached_processes=64, pin_camera=false | |
+| lmkd props | thrashing_limit=85 (было 70), swap_free_low_percentage=1 (было 2) | задаются в `system.prop` до старта lmkd |
 
 ### Не переносится
 `adjshield`, `fscache-ctrl` (fscc-пиннинг jar/so), `inteligent_writeback`
@@ -128,14 +133,14 @@ SkyScene, исходников нет.
 
 ### Конфликты, которые решает модуль (цель Artronah побеждает SkyScene)
 swappiness 100 vs 60 · wsf 15 vs 1 · min_free 8192 vs 5792 · dirty_ratio 20 vs 30 ·
-dirty_writeback 600 vs 0 · page-cluster 3 vs 0 · min_ttl 1000 vs 0 ·
+dirty_writeback 600 vs 0 · page-cluster 3 vs 0 · min_ttl 2000 vs 0 ·
 read_ahead 256 vs 512/128 · nr_requests 128 vs 256 · scheduler kyber vs bfq.
 
 ## Установка
 1. Прошить ядро из ветки `v2.18.0-bake-tuning` (`Image.gz-dtb` / ZIP).
 2. Удалить SkyScene (`/data/adb/modules/scenethesky` → создать `remove` или снести).
 3. Почистить `02-lmkd-tweak.sh`: убрать строки, конфликтующие с модулем
-   (swappiness=60; форс min_ttl_ms=1000 — теперь это делает `tune.sh`), либо
+   (swappiness=60; форс min_ttl_ms=2000 — теперь это делает `tune.sh`), либо
    удалить файл целиком.
 4. Установить `artronah-tune-v2.0.zip` через KernelSU/менеджер.
 5. Перезагрузка.

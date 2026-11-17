@@ -16,7 +16,7 @@
 #   dirty_ratio               20 vs 30   -> 20
 #   dirty_writeback_centisecs 600 vs 0   -> 600
 #   page-cluster               3 vs 0    -> 3
-#   lru_gen/min_ttl_ms      1000 vs 0    -> 1000
+#   lru_gen/min_ttl_ms      2000 vs 0    -> 2000
 #   read_ahead_kb            256 vs 512  -> 256
 #   nr_requests              128 vs 256  -> 128
 #   scheduler              kyber vs bfq  -> kyber
@@ -57,20 +57,25 @@ w() {
 }
 
 # ------------------------------------------------------------------ zram ----
-# 2 GiB, zstd, primary swap. Rebuilt only when the geometry is wrong, so a
+# 3 GiB, zstd, primary swap. Not a RAM reservation: zram is sparse, so a 3 GiB
+# device that is never filled costs only the compressed bytes actually stored
+# (~4.3x zstd observed). The bigger window is the point - the app set gets a
+# budget it does not exhaust, so reclaim throttles instead of the system
+# stalling once swap fills. Rebuilt only when the geometry is wrong, so a
 # re-run on the already-correct device is a no-op (no needless swapoff).
+ZRAM_SIZE=3221225472   # 3 GiB
 setup_zram() {
     cur="$(cat $ZRAM/disksize 2>/dev/null)"
     active="$(grep -c "zram0" /proc/swaps 2>/dev/null)"
-    if [ "$cur" = "2147483648" ] && [ "$active" = "1" ]; then
-        log "zram already 2G/zstd and active"
+    if [ "$cur" = "$ZRAM_SIZE" ] && [ "$active" = "1" ]; then
+        log "zram already 3G/zstd and active"
     else
         for dev in $(awk '/^\//{print $1}' /proc/swaps 2>/dev/null); do
             swapoff "$dev" 2>/dev/null
         done
         [ -e $ZRAM/reset ] && echo 1 > $ZRAM/reset 2>/dev/null
         echo zstd  > $ZRAM/comp_algorithm 2>/dev/null
-        echo 2147483648 > $ZRAM/disksize 2>/dev/null
+        echo $ZRAM_SIZE > $ZRAM/disksize 2>/dev/null
         [ -e /sys/kernel/slab/zs_handle ] && echo 0 > /sys/kernel/slab/zs_handle/store_user
         [ -e /sys/kernel/slab/zspage ]   && echo 0 > /sys/kernel/slab/zspage/store_user
         mkswap $ZRAM_DEV 2>/dev/null
@@ -96,9 +101,9 @@ apply_vm() {
     w 0  $MM/ksm/run             ksm_run
     w 40 $MM/ksm/sleep_millisecs ksm_sleep_ms
 
-    # MGLRU: on, hold freshly evicted pages 1s (node is 0444 -> rw)
+    # MGLRU: on, hold freshly evicted pages 2s (node is 0444 -> rw)
     w Y    $MM/lru_gen/enabled    lru_gen_enabled    rw
-    w 1000 $MM/lru_gen/min_ttl_ms lru_gen_min_ttl_ms rw
+    w 2000 $MM/lru_gen/min_ttl_ms lru_gen_min_ttl_ms rw
     w true $MM/swap/vma_ra_enabled      vma_ra_enabled rw
 
     # --- carried over from SkyScene (non-conflicting) ---
