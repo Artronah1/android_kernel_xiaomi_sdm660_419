@@ -32,6 +32,16 @@ MM=/sys/kernel/mm
 GC_F2FS=/dev/sys/fs/by-name/userdata   # symlink -> /sys/fs/f2fs/mmcblk0p64 (/data)
 LMK_CONF=lmkd_native
 
+# Absolute toybox binaries. Under KernelSU the module runs as "busybox sh", and
+# busybox ash resolves a bare 'swapon'/'mkswap'/'swapoff' to its own applets
+# (they win over PATH). This busybox build (1.36.1.1 topjohnwu) has no '-p' for
+# swapon, so the old bare 'swapon -p 32758' failed with "invalid option -- p"
+# and, hidden behind 2>/dev/null, left zram0 without swap. Toybox (-p capable)
+# never had the problem, hence the explicit paths.
+SWAPON=/system/bin/swapon
+SWAPOFF=/system/bin/swapoff
+MKSWAP=/system/bin/mkswap
+
 log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" >> "$LOG" 2>/dev/null; }
 
 # w <value> <path> [label] [opts]
@@ -88,15 +98,15 @@ setup_zram() {
     else
         [ "$active" = "1" ] && log "zram: rebuilding $cur -> $ZRAM_SIZE (${used_kb:-0}kB in use)"
         for dev in $(awk '/^\//{print $1}' /proc/swaps 2>/dev/null); do
-            swapoff "$dev" 2>/dev/null
+            $SWAPOFF "$dev" 2>>$LOG
         done
         [ -e $ZRAM/reset ] && echo 1 > $ZRAM/reset 2>/dev/null
         echo zstd  > $ZRAM/comp_algorithm 2>/dev/null
         echo $ZRAM_SIZE > $ZRAM/disksize 2>/dev/null
         [ -e /sys/kernel/slab/zs_handle ] && echo 0 > /sys/kernel/slab/zs_handle/store_user
         [ -e /sys/kernel/slab/zspage ]   && echo 0 > /sys/kernel/slab/zspage/store_user
-        mkswap $ZRAM_DEV 2>/dev/null
-        swapon -p 32758 $ZRAM_DEV 2>/dev/null
+        $MKSWAP $ZRAM_DEV 2>>$LOG
+        $SWAPON -p 32758 $ZRAM_DEV 2>>$LOG
         new="$(cat $ZRAM/disksize 2>/dev/null)"
         log "zram rebuilt: $new $(cat $ZRAM/comp_algorithm)"
         [ "$new" = "$ZRAM_SIZE" ] || log "zram WARN: kernel forced $new (wanted $ZRAM_SIZE)"
