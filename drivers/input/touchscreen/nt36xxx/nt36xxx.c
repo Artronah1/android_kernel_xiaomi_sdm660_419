@@ -768,6 +768,15 @@ static inline int32_t nvt_ts_probe(struct i2c_client *client,
 	ts->client = client;
 	i2c_set_clientdata(client, ts);
 
+#if XIAOMI_PANEL
+	/*
+	 * ts comes from kmalloc(), so make the regulator pointer safe to
+	 * test on every failure path below, including those taken before
+	 * the regulator is looked up.
+	 */
+	ts->vcc_i2c = NULL;
+#endif
+
 	nvt_parse_dt(&client->dev);
 
 	ret = nvt_gpio_config(ts);
@@ -785,21 +794,23 @@ static inline int32_t nvt_ts_probe(struct i2c_client *client,
 	msleep(10);
 
 #if XIAOMI_PANEL
-	ts->vcc_i2c = regulator_get(&client->dev, "vcc_i2c-supply");
+	/*
+	 * The DT property is vcc_i2c-supply; of_get_regulator() appends
+	 * "-supply" itself, so the lookup name must be "vcc_i2c". Passing
+	 * "vcc_i2c-supply" made the lookup fail and fall back to a dummy
+	 * regulator. A missing rail is not fatal, so probe keeps going.
+	 */
+	ts->vcc_i2c = regulator_get(&client->dev, "vcc_i2c");
 	if (IS_ERR(ts->vcc_i2c)) {
-		ret = PTR_ERR(ts->vcc_i2c);
-		goto err_regulator_get_failed;
+		pr_err("NVT-ts: regulator get failed vcc_i2c\n");
+		ts->vcc_i2c = NULL;
+	} else {
+		if (regulator_count_voltages(ts->vcc_i2c) > 0 &&
+		    regulator_set_voltage(ts->vcc_i2c, 1800000, 1800000))
+			pr_err("NVT-ts: vcc_i2c set_vtg failed\n");
+		if (regulator_enable(ts->vcc_i2c))
+			pr_err("NVT-ts: vcc_i2c enable failed\n");
 	}
-
-	if (regulator_count_voltages(ts->vcc_i2c) > 0) {
-		ret = regulator_set_voltage(ts->vcc_i2c, 1800000, 1800000);
-		if (ret)
-			goto err_regulator_put;
-	}
-
-	ret = regulator_enable(ts->vcc_i2c);
-	if (ret)
-		goto err_regulator_put;
 #endif
 
 	ret = nvt_ts_check_chip_ver_trim();
@@ -939,9 +950,11 @@ err_input_register_device_failed:
 		ts->input_dev = NULL;
 	}
 #if XIAOMI_PANEL
-err_regulator_put:
-	regulator_put(ts->vcc_i2c);
-err_regulator_get_failed:
+	if (ts->vcc_i2c) {
+		regulator_disable(ts->vcc_i2c);
+		regulator_put(ts->vcc_i2c);
+		ts->vcc_i2c = NULL;
+	}
 #endif
 err_input_dev_alloc_failed:
 err_chipvertrim_failed:
