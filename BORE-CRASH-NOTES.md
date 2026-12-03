@@ -1,6 +1,7 @@
 # BORE fork-storm crash — investigation notes
 
-Tree: `/mnt/data/kirill/Projects/kernels/san-resukisu-base` @ `v2.8.0-san-base`
+Историческая запись: работы велись в линии `san-resukisu-base` (ветка `v2.8.0-san-base`),
+результат унаследован текущим деревом `vpnhide-test`.
 Linux 4.19.325 · device 3759ac66 (tulip, SDM636, 3GB, LOS 22.2 / Android 15)
 
 ## Symptom

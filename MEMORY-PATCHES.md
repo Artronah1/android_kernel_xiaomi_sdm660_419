@@ -1,7 +1,8 @@
 # Memory / reclaim patches ported into san-base
 
 Reference tree: `kernel-clang20-test` (v2.5.9-clover-mm).
-Target: `san-resukisu-base` (v2.8.0-san-base), Linux 4.19.325.
+Target: линия `san-resukisu-base` (`v2.8.0-san-base`), Linux 4.19.325;
+унаследовано текущим деревом `vpnhide-test`.
 
 ## Batch A — kshrinkd / kswapd / swappiness / vmpressure / watermarks (no MGLRU scan-logic change)
 - `mm/vmscan.c` get_swappiness(): threshold `<= 0` -> `< MIN_LRU_BATCH` + count

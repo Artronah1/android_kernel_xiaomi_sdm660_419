@@ -1,41 +1,27 @@
-# san-resukisu-base — база под ядро san-kernel (tulip)
+# vpnhide-test — рабочее дерево ядра tulip (Redmi Note 6 Pro)
 
-Рабочее дерево для эксперимента с **исходным** ядром `user-why-red` (san-kernel)
-и портирования на него наших наработок.
+Текущая активная ветка проекта. Основа — san-kernel (`user-why-red`),
+ответвление от `resukisu-v4.2.0(35115)-susfs-v2.3.0`, коммит `eef8fbd49d113`.
 
 ## Что это
 
 - **Upstream:** `https://github.com/user-why-red/android_kernel_xiaomi_sdm660_419`
-- **Ветка:** `resukisu-v4.2.0(35115)-susfs-v2.3.0`
-- **Коммит:** `eef8fbd49d113` («san-kernel: Update release tags»)
-- **Версия:** `4.19.325`, `CONFIG_LOCALVERSION="-Artronah-San-Kernel-R1.1.108"`
-- **ReSukiSU:** v4.2.0-rc3, сабмодуль `KernelSU` = `516d3e87` (driver 35257)
-- **SuSFS:** v2.3.0 (inline hooks, `CONFIG_KSU_SUSFS=y`)
-- **Deep idle:** восстановлен (`cpuidle: lpm-levels: restore deep idle states`)
-- **eBPF inbound (sing-box/AsteriskBox):** включён `CONFIG_NET_SCH_INGRESS` (tc/clsact)
-
-### Как создано
-
-Ветка уже была зафетчена в общий `.git` большого репозитория (remote `san` /
-`user-why-red`). Отдельно клонировать 15 ГБ не понадобилось — сделано worktree:
-
-```bash
-git -C ~/Projects/kernels/kernel-clang20-test \
-    worktree add -b v2.8.0-san-base \
-    ~/Projects/kernels/san-resukisu-base \
-    "san/resukisu-v4.2.0(35115)-susfs-v2.3.0"
-```
-
-Локальная ветка: **`v2.8.0-san-base`** (tracking `san/…`).
-
-Сабмодуль KernelSU инициализирован **локально** (сеть для него не потребовалась,
-т.к. нужный коммит уже был в `ksu-port-test/KernelSU`):
-
-```bash
-git clone --no-checkout --shared <ksu-port-test>/KernelSU KernelSU
-git -C KernelSU remote set-url origin https://github.com/ReSukiSU/ReSukiSU
-git -C KernelSU checkout 9d0ff6aea9e25fc7dd26f4643175a41f68375e5e
-```
+- **База:** `eef8fbd49d113`, `4.19.325`, `CONFIG_LOCALVERSION="-Artronah-San-Kernel-R1.1.108"`
+- **Root (KSU):** **BakaSU** — репозиторий, ранее известный как ReSukiSU, переименован
+  (`ReSukiSU/ReSukiSU` → `Baka-SU/BakaSU`, менеджер `org.bakasu.bakasu`, `linux org.bakasu.*`).
+  Сабмодуль `KernelSU` закреплён на `516d3e87` (`v4.2.0-rc3-86-g516d3e87`).
+- **SUSFS:** **v2.4.0** (`include/linux/susfs.h` → `SUSFS_VERSION "v2.4.0"`, inline hooks,
+  `CONFIG_KSU_SUSFS=y`). Порт — коммит `a4fdab519f466` (JackA1ltman NonGKI-4.19),
+  заменил слой v2.3.0.
+- **VPNHide Next:** built-in kpatch-драйвер (`security/vpnhide/`, `CONFIG_VPNHIDE=y`,
+  `VPNHIDE_VERSION_CODE 30001`) + `include/linux/vpnhide.h`. Userspace-компоненты
+  (bridge `vpnhide-ctl`/`vpnhide-daemon`) ставятся отдельным KSU-модулем `vpnhide_kpatch`.
+- **ACC-фикс:** `drivers/power/supply/qcom/smb-lib.c` — `smblib_get_prop_batt_health()`
+  берёт `fv_votable` через `get_effective_result_locked()` (иначе self-deadlock под `vote_lock`).
+- **Deep idle:** восстановлен (`cpuidle: lpm-levels: restore deep idle states`).
+- **eBPF inbound (sing-box/AsteriskBox):** включён `CONFIG_NET_SCH_INGRESS` (tc/clsact).
+- **Тюнинг VM/MGLRU/IO/GPU** запечён прямо в ядро; отдельный модуль `artronah-tune`
+  (каталог `kernel-tuning/`) больше не используется и удалён из дерева.
 
 ## Тулчейн
 
@@ -48,54 +34,30 @@ git -C KernelSU checkout 9d0ff6aea9e25fc7dd26f4643175a41f68375e5e
 ## Сборка
 
 ```bash
-cd ~/Projects/kernels/san-resukisu-base
-./build-config/scripts/build.sh                # Clang 23, родной defconfig
-CLANG_VERSION=clang-r584948b ./build.sh        # другим Clang
-USE_FRAGMENTS=1 ./build.sh                     # + накатить наши ksu/perf-tweaks фрагменты
-./build.sh clean                               # очистить out/
-./build.sh menuconfig                          # править .config
+cd ~/Projects/kernels/vpnhide-test
+rm -rf out/
+CLANG_VERSION=clang-r614150 ./build-config/scripts/build.sh 2>&1 | tee build-$(date +%Y%m%d-%H%M).log
 ```
 
-Результат: `out/arch/arm64/boot/Image.gz-dtb` и
-`SanKernel-KSU-SUSFS-tulip-<дата>-<время>.zip` в корне дерева.
+Результат: `out/arch/arm64/boot/Image.gz-dtb` и ZIP
+`Artronah-San-Kernel-KSU-SUSFS-tulip-<дата>-<время>.zip` в корне дерева.
+Контроль: `grep -c "make.*Error" build-*.log` → **0**.
 
-### ⚠️ Важные отличия от наших деревьев
+### ⚠️ Важные отличия
 
 1. **Defconfig — родной** `arch/arm64/configs/vendor/tulip-perf_defconfig`
-   (в нём уже `CONFIG_KSU=y`, `CONFIG_KSU_SUSFS=y`, `LRU_GEN`, `SCHED_CASS`).
-   `make` принимает цель **без префикса** `arch/arm64/configs/`: `vendor/tulip-perf_defconfig`.
-2. **Наш `build-config/config/ksu.config` НЕ совместим** с этой веткой: он от
-   KernelSU-Next, а здесь ReSukiSU с другим набором SUSFS-опций
-   (`KSU_SUSFS_SUS_MAP` вместо `TRY_UMOUNT`/`OPEN_REDIRECT`-набора и т.д.).
-   Родной defconfig уже включает нужное. Фрагменты положены «на будущее».
-3. **SUSFS inline hooks уже наложены** в дереве (`susfs_inline_hook_patches.sh`,
-   `fs/exec.c`, `fs/open.c`, ... уже содержат `ksu_handle_*`).
-4. **Baseband Guard в дереве нет** — при портировании нужно ставить отдельно
-   (патчи лежат в `build-config/patches/`).
-5. HZ=250 у этой ветки (у нас HZ=300, у доноров HZ=100).
-
-## Структура
-
-```
-build-config/
-├── config/
-│   ├── ksu.config          — наши опции KSU/SUSFS (от KernelSU-Next; несовместимы, см. выше)
-│   └── perf-tweaks.config  — BBR/FQ, ZSTD, hardening, BBG, kprofiles
-├── patches/
-│   ├── 0001-mglru-promote-exec-folios.patch
-│   ├── 0002-bbg-selinux-cred.patch
-│   └── bbg/                — исходники Baseband-guard
-├── anykernel3/             — упаковщик ZIP (anykernel.sh: tulip/twolip/bouquet)
-└── scripts/
-    └── build.sh            — сборка в один шаг
-```
-
-## Что уже проверено
-
-- Тулчейн clang-r614150 работает.
-- Конфиг генерируется, критические опции на месте
-  (`KSU=y`, `KSU_SUSFS=y`, `LRU_GEN=y/ENABLED`, `LTO_CLANG_THIN=y`,
-   `SCHED_CASS=y`, `ENERGY_MODEL=y`, `BUG=y`).
-- `KSU_MANUAL_HOOK`/`KSU_TRACEPOINT_HOOK` выключены — как и в рабочем
-  `ksu-port-test`; хук работает через `KSU_SUSFS` (inline).
-- Первая полная сборка — см. лог `build-<дата>-<время>.log`.
+   (в нём уже `CONFIG_KSU=y`, `CONFIG_KSU_SUSFS=y`, `LRU_GEN`, `SCHED_CASS`,
+   `BUG_ON_DATA_CORRUPTION`, `VPNHIDE=y`). Цель `make` — **без** префикса.
+2. **Наш `build-config/config/ksu.config` НЕ совместим** с этой веткой (он от
+   KernelSU-Next). Родной defconfig авторитетен; фрагменты — «на будущее»,
+   накатываются `USE_FRAGMENTS=1` (по умолчанию 0).
+3. **SUSFS inline hooks уже наложены** в дереве (`fs/exec.c`, `fs/open.c`, ...).
+4. **Грабля `rm -rf out/`:** после чистки возможна ошибка
+   `../include/uapi/linux/types.h:5:10: fatal error: 'asm/types.h' file not found`
+   (не сгенерировались WRAP-обёртки `out/arch/arm64/include/generated/uapi/asm/`).
+   Лечение: повторный запуск `build.sh` либо
+   `make -j4 O=out ARCH=arm64 LLVM=1 uapi-asm-generic`.
+   Не вызывать устаревший `make -f scripts/Makefile.asm-generic` без `SRCARCH`
+   (снесёт in-tree обёртки).
+5. HZ=250 у этой ветки.
+6. Baseband Guard в дереве нет — при необходимости ставить отдельно.
