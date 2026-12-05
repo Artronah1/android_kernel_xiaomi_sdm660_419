@@ -13,7 +13,7 @@
 		qcom,no-cooling-device-register;
 	};
 
-	lmh_dcvs1: qcom,limits-dcvs@0x179cc808 {
+	lmh_dcvs1: qcom,limits-dcvs@179cc800 {
 		compatible = "qcom,msm-hw-limits";
 		interrupts = <GIC_SPI 38 IRQ_TYPE_LEVEL_HIGH>;
 		qcom,affinity = <1>;
