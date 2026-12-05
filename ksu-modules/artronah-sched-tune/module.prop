@@ -1,0 +1,6 @@
+id=artronah-sched-tune
+name=Artronah Sched Tune
+version=v1.0
+versionCode=1
+author=Artronah
+description=Re-applies schedutil rate-limits (and a few safe sched knobs) AFTER vendor init.qcom.post_boot.sh zeroes them. For the Artronah WALT kernel on tulip (SDM636).
