@@ -33,7 +33,8 @@
 		qcom,core-dev-table =
 			< 1113600 MHZ_TO_MBPS(200, 4) >,
 			< 1401600 MHZ_TO_MBPS(1017, 4) >,
-			< 1804800 MHZ_TO_MBPS(1353, 4) >;
+			< 2150400 MHZ_TO_MBPS(1555, 4) >,
+			< 2208000 MHZ_TO_MBPS(1804, 4) >;
 	};
 
 	qcom,cpu4-computemon {
