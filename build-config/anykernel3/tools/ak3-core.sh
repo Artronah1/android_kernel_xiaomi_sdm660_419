@@ -521,8 +521,8 @@ flash_boot() {
     flash_erase $BLOCK 0 0;
     nandwrite -p $BLOCK boot-new.img;
   elif [ "$CUSTOMDD" ]; then
-    dd if=/dev/zero of=$BLOCK $CUSTOMDD 2>/dev/null;
-    dd if=boot-new.img of=$BLOCK $CUSTOMDD;
+    dd if=/dev/zero of=$BLOCK $CUSTOMDD conv=fsync 2>/dev/null;
+    dd if=boot-new.img of=$BLOCK $CUSTOMDD conv=fsync;
   else
     cat boot-new.img /dev/zero > $BLOCK 2>/dev/null || true;
   fi;
@@ -619,8 +619,8 @@ flash_generic() {
       flash_erase $imgblock 0 0;
       nandwrite -p $imgblock $img;
     elif [ "$CUSTOMDD" ]; then
-      dd if=/dev/zero of=$imgblock 2>/dev/null;
-      dd if=$img of=$imgblock;
+      dd if=/dev/zero of=$imgblock $CUSTOMDD conv=fsync 2>/dev/null;
+      dd if=$img of=$imgblock $CUSTOMDD conv=fsync;
     else
       cat $img /dev/zero > $imgblock 2>/dev/null || true;
     fi;
