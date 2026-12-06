@@ -45,12 +45,18 @@ const char *buf, size_t count)					\
 /*
  * Built-in input boost defaults for tulip (sdm660: Silver cpu0-3, Gold cpu4-7).
  * Without these the driver comes up with input_boost_freq = 0 (no-op), so the
- * boost only works if userspace writes the frequencies. Frequencies here are
- * the max of each cluster; sysfs can still override them at runtime.
+ * boost only works if userspace writes the frequencies. sysfs can still
+ * override them at runtime.
+ *
+ * Tamed against the cluster fmax: Silver 1401.6 MHz (SVS_L1) and Gold only on
+ * cpu4-5 at 1747.2 MHz; cpu6-7 are left unboosted. Pinning all eight cores to
+ * fmax on touch heated the SoC up to gold_trip (50C) and then throttled, which
+ * cost more than the boost gained; the two big cores that matter for touch
+ * latency are still boosted.
  */
-#define INPUT_BOOST_FREQ_SILVER	1612800
-#define INPUT_BOOST_FREQ_GOLD	1804800
-#define INPUT_BOOST_MS_DEFAULT	80
+#define INPUT_BOOST_FREQ_SILVER	1401600
+#define INPUT_BOOST_FREQ_GOLD	1747200
+#define INPUT_BOOST_MS_DEFAULT	50
 
 struct cpu_sync {
 	int cpu;
@@ -384,8 +390,12 @@ static int cpu_boost_init(void)
 		s = &per_cpu(sync_info, cpu);
 		s->cpu = cpu;
 		/* Built-in defaults so input boost works with no userspace setup */
-		s->input_boost_freq = (cpu < 4) ? INPUT_BOOST_FREQ_SILVER :
-						  INPUT_BOOST_FREQ_GOLD;
+		if (cpu < 4)
+			s->input_boost_freq = INPUT_BOOST_FREQ_SILVER;
+		else if (cpu < 6)
+			s->input_boost_freq = INPUT_BOOST_FREQ_GOLD;
+		else
+			s->input_boost_freq = 0;
 	}
 	input_boost_enabled = true;
 	cpufreq_register_notifier(&boost_adjust_nb, CPUFREQ_POLICY_NOTIFIER);
