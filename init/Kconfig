@@ -1175,6 +1175,15 @@ config SCHED_CORE_CTL
 
 	  If unsure, say N here.
 
+config SCHED_CORE_CTL_STUB
+	def_bool y
+	depends on SMP && !SCHED_CORE_CTL
+	help
+	  Provide the vendor-expected cpu4/core_ctl/{min,max}_cpus sysfs
+	  nodes as a write-ignoring no-op when WALT/core_ctl is disabled.
+	  Keeps power HAL and init.qcom.post_boot.sh from failing forever.
+	  Never isolates CPUs; no scheduler hot-path code.
+
 menuconfig NAMESPACES
 	bool "Namespaces support" if EXPERT
 	depends on MULTIUSER
