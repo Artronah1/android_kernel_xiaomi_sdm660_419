@@ -1,0 +1,6 @@
+id=artronah-glfix
+name=Artronah GL backpressure fix
+version=v1.0
+versionCode=1
+author=Artronah
+description=Forces debug.sf.enable_gl_backpressure=0 each boot (vendor build.prop sets it to 1). Disables SF self-throttling on GPU composition.
