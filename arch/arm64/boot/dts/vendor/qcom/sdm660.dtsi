@@ -1350,6 +1350,26 @@
 			<  2150400000 0x04040070 0x0b590059 0x2 6 >,
 			<  2208000000 0x04040073 0x0b5c005c 0x3 7 >;
 
+		/*
+		 * perfcl (big) DCVS floor is 1113.6 MHz, by design.
+		 *
+		 * The 300 MHz row is the OSM XO/retention state (freq_data
+		 * carries core-count 0), not a cpufreq step: the big cores
+		 * enter power-collapse there instead of running at 300 MHz.
+		 * Every real operating point starts at 1113.6 MHz, and CPR
+		 * gives the two lowest corners the same 700 mV
+		 * (sdm660-regulator.dtsi), so slicing lower frequencies here
+		 * would buy no voltage and only delay the idle transition.
+		 *
+		 * The extra low entries in qcom,cpufreq-table-4 are a
+		 * downstream superset (433.1/633.6/902.4/1257.4 MHz, added by
+		 * 4d6d30e3d82c3); clk_round_rate() rounds them up to the
+		 * nearest OSM rate and cpufreq_parse_dt() dedups them, so they
+		 * never appear in scaling_available_frequencies. perfcl
+		 * speedbin4 is a cosmetic relabel only (433.1/633.6/... reuse
+		 * the 1113.6/1401.6/... freq_data/override/spare/corner
+		 * verbatim), not validated lower PLL points.
+		 */
 		qcom,perfcl-speedbin3-v0 =
 			<   300000000 0x0004000f 0x01200020 0x1 1 >,
 			<  1113600000 0x0404003a 0x052e002e 0x1 2 >,
