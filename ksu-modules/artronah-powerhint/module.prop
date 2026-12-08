@@ -1,0 +1,6 @@
+id=artronah-powerhint
+name=Artronah PowerHint Fix
+version=v1.0
+versionCode=1
+author=Artronah
+description=Overlays /vendor/etc/powerhint.json with the BigCoreCtlMinCpus node and its INTERACTION/LAUNCH actions removed. Without WALT there is no /sys/devices/system/cpu/cpu4/core_ctl, so the stock config makes libperfmgr log "Failed to write to node ... fd: -1" every 500 ms. Everything else in the config is unchanged.
