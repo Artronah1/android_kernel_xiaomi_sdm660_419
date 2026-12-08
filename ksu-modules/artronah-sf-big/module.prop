@@ -1,0 +1,6 @@
+id=artronah-sf-big
+name=Artronah SF Big-Core
+version=v1.0
+versionCode=1
+author=Artronah
+description=Overlays /system/etc/task_profiles.json so SurfaceFlinger's own SFMainPolicy and SFRenderEnginePolicy join cpuset top-app (0-7) instead of system-background (0-3). The ROM (AOSP task_profiles.json + vendor init.qcom.power.rc low-RAM branch) pins the whole SF render path to little cores; on tulip this tends to leave UI jank tails. Only those two profiles are changed; everything else is byte-identical.
