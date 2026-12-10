@@ -213,6 +213,49 @@ static struct sock *udp6_lib_lookup2(struct net *net,
 	return result;
 }
 
+static struct sock *udp6_lookup_reuseport(struct net *net, struct sock *sk,
+					 struct sk_buff *skb,
+					 const struct in6_addr *saddr,
+					 __be16 sport,
+					 const struct in6_addr *daddr,
+					 unsigned int hnum)
+{
+	struct sock *reuse_sk = NULL;
+	u32 hash;
+
+	if (sk->sk_reuseport && sk->sk_state != TCP_ESTABLISHED) {
+		hash = udp6_ehashfn(net, daddr, hnum, saddr, sport);
+		reuse_sk = reuseport_select_sock(sk, hash, skb,
+						 sizeof(struct udphdr));
+	}
+	return reuse_sk;
+}
+
+static struct sock *udp6_lookup_run_bpf(struct net *net,
+					struct udp_table *udptable,
+					struct sk_buff *skb,
+					const struct in6_addr *saddr,
+					__be16 sport,
+					const struct in6_addr *daddr,
+					u16 hnum)
+{
+	struct sock *sk, *reuse_sk;
+	bool no_reuseport;
+
+	if (udptable != &udp_table)
+		return NULL; /* only UDP is supported */
+
+	no_reuseport = bpf_sk_lookup_run_v6(net, IPPROTO_UDP,
+					    saddr, sport, daddr, hnum, &sk);
+	if (no_reuseport || IS_ERR_OR_NULL(sk))
+		return sk;
+
+	reuse_sk = udp6_lookup_reuseport(net, sk, skb, saddr, sport, daddr, hnum);
+	if (reuse_sk)
+		sk = reuse_sk;
+	return sk;
+}
+
 /* rcu_read_lock() must be held */
 struct sock *__udp6_lib_lookup(struct net *net,
 			       const struct in6_addr *saddr, __be16 sport,
@@ -235,10 +278,31 @@ struct sock *__udp6_lib_lookup(struct net *net,
 		if (hslot->count < hslot2->count)
 			goto begin;
 
+		/* Lookup connected or non-wildcard socket */
 		result = udp6_lib_lookup2(net, saddr, sport,
 					  daddr, hnum, dif, sdif, exact_dif,
 					  hslot2, skb);
-		if (!result) {
+		if (!IS_ERR_OR_NULL(result) &&
+		    result->sk_state == TCP_ESTABLISHED)
+			return result;
+
+		/* Lookup redirect from BPF */
+		if (static_branch_unlikely(&bpf_sk_lookup_enabled)) {
+			sk = udp6_lookup_run_bpf(net, udptable, skb,
+						 saddr, sport, daddr, hnum);
+			if (sk)
+				return sk;
+		}
+
+		/* Got non-wildcard socket or error on first lookup */
+		if (result) {
+			if (IS_ERR(result))
+				return NULL;
+			return result;
+		}
+
+		/* Lookup wildcard sockets */
+		{
 			unsigned int old_slot2 = slot2;
 			hash2 = ipv6_portaddr_hash(net, &in6addr_any, hnum);
 			slot2 = hash2 & udptable->mask;
@@ -279,6 +343,18 @@ begin:
 			result = sk;
 			badness = score;
 		}
+	}
+
+	/* Lookup connected or non-wildcard socket */
+	if (!IS_ERR_OR_NULL(result) && result->sk_state == TCP_ESTABLISHED)
+		return result;
+
+	/* Lookup redirect from BPF */
+	if (static_branch_unlikely(&bpf_sk_lookup_enabled)) {
+		sk = udp6_lookup_run_bpf(net, udptable, skb,
+					 saddr, sport, daddr, hnum);
+		if (sk)
+			return sk;
 	}
 	return result;
 }
