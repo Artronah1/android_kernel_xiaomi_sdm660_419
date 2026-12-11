@@ -15,9 +15,8 @@
 #             foreground = 0-3,5-6, system-background/restricted = 0-3,
 #             background = 0-1
 #
-# Also lifts the Adreno 509 GPU ceiling to 647 MHz. The ROM caps it at 430;
-# the Artronah kernel (speed-bin 90 pwrlevels) exposes 647 (NOM_L1) as the top
-# OPP, which stays flat under Vulkan. Skip with:
+# Also lifts the Adreno 509 GPU ceiling to 585 MHz. The ROM caps it at 430;
+# 585 is the Adreno 509 top OPP and stays flat under Vulkan. Skip with:
 #   touch $MODDIR/nogpu
 
 MODDIR=$(cd "$(dirname "$0")" && pwd)
@@ -51,10 +50,10 @@ setg restricted        "$V_RES"
 # root cpuset stays full
 [ -e "$CS/cpus" ] && echo 0-7 > "$CS/cpus" 2>/dev/null
 
-# GPU: lift the ROM's 430MHz ceiling on the Adreno 509 (kernel top OPP = 647).
+# GPU: lift the ROM's 430MHz ceiling on the Adreno 509 (kernel top OPP = 585).
 # Skip when $MODDIR/nogpu exists.
 GPU_MAX=/sys/class/kgsl/kgsl-3d0/devfreq/max_freq
-GPU_UNBLOCK=647000000
+GPU_UNBLOCK=585000000
 [ -f "$MODDIR/nogpu" ] && GPU_UNBLOCK=""
 
 echo "applied mode=$MODE:"

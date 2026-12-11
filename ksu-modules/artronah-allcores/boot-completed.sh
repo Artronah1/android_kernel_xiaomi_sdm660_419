@@ -27,12 +27,11 @@
 #
 # 2) GPU UNBLOCK (ROM caps Adreno 509 at 430MHz)
 #    The ROM's powerhint.json sets GPUMaxFreq default to 430000000 while the
-#    Artronah kernel (speed-bin 90 pwrlevels, qcom,gpu-pwrlevels-5) exposes
-#    647000000 (NOM_L1) as the top OPP. Under a Vulkan game the GPU otherwise
-#    sits pinned low and the frame tail jitters; lifting the ceiling keeps the
-#    tail flat. We re-assert max_freq=647 here as a safety net behind the
-#    vendor/etc/powerhint.json overlay (which makes the PowerHAL itself request
-#    647 for EXPENSIVE_RENDERING / heavy rendering).
+#    Adreno 509 hardware/kernel top OPP is 585000000. Under a Vulkan game the
+#    GPU otherwise sits pinned low and the frame tail jitters; lifting the
+#    ceiling keeps the tail flat. We re-assert max_freq=585 here as a safety
+#    net behind the vendor/etc/powerhint.json overlay (which makes the PowerHAL
+#    itself request 585 for EXPENSIVE_RENDERING / heavy rendering).
 #    Disable with:  touch $MODDIR/nogpu
 #
 # The runtime re-assert loop below drives both.
@@ -43,7 +42,7 @@ LOG=/data/local/tmp/artronah-allcores.log
 APPLY="$MODDIR/apply.sh"
 
 GPU_MAX=/sys/class/kgsl/kgsl-3d0/devfreq/max_freq
-GPU_UNBLOCK=647000000
+GPU_UNBLOCK=585000000
 [ -f "$MODDIR/nogpu" ] && GPU_UNBLOCK=""
 
 log() { echo "$(date '+%H:%M:%S' 2>/dev/null) $*" >> "$LOG" 2>/dev/null; }
