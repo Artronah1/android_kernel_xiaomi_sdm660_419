@@ -41,13 +41,13 @@ static irqreturn_t hall_interrupt(int irq, void *data)
 
 	hall_gpio = gpio_get_value_cansleep(hall_info->irq_gpio);
 
-	pr_err("Macle hall irq interrupt gpio = %d\n", hall_gpio);
+	pr_debug("Macle hall irq interrupt gpio = %d\n", hall_gpio);
 
 	if (hall_gpio == hall_info->hall_switch_state) {
 		return IRQ_HANDLED;
 	} else {
 		hall_info->hall_switch_state = hall_gpio;
-		pr_err("Macle hall report keys");
+		pr_debug("Macle hall report keys");
 	}
 
 	if (hall_gpio) {
