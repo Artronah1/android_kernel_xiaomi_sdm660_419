@@ -1,0 +1,6 @@
+id=artronah-gpufix
+name=Artronah GPU model label fix
+version=v1.0.0
+versionCode=1
+author=Artronah
+description=Stops the per-app-launch SELinux denial on the Adreno gpu_model sysfs node. On this ROM the kgsl node /sys/devices/platform/soc/5000000.qcom,kgsl-3d0/kgsl/kgsl-3d0/gpu_model falls back to generic u:object_r:sysfs:s0 at boot because sysfs labels come from genfscon, and the policy ships no genfscon rule for it (only an inert file_contexts rule). Result: every app start logs 'avc: denied { read } ... name="gpu_model" ... comm="RenderThread"' and AdrenoUtils falls back to the slow GSL path ('Failed to read chip ID from gpu_model'). This module runs restorecon to relabel the node to the policy-declared u:object_r:sysfs_kgsl_gpu_model:s0 (already allowed for every non-isolated domain) and pins the inode with an open fd so kernfs cannot evict it and revert the label. No SELinux policy is modified. Changes nothing else.
