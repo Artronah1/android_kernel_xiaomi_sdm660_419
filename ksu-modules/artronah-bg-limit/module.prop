@@ -1,0 +1,6 @@
+id=artronah-bg-limit
+name=Artronah BG Process Limit
+version=v1.0
+versionCode=1
+author=Artronah
+description=Lower the ActivityManager cached/background process cap so fewer apps linger in RAM (Redmi Note 6 Pro, tulip, 3GB). ROM keeps up to 64 cached processes (vendor ro.config.sdha_apps_bg_max=64); this sets DeviceConfig activity_manager/max_cached_processes=8, which makes CUR_MAX_CACHED_PROCESSES=8. Change the target at runtime: sh /data/adb/modules/artronah-bg-limit/apply.sh [N]. Disable with: touch /data/adb/modules/artronah-bg-limit/disable. Uninstall restores the ROM value (64).
