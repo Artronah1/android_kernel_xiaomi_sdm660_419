@@ -140,8 +140,11 @@ BTF_ID(func, bpf_lsm_bpf_prog)
 BTF_ID(func, bpf_lsm_bprm_check_security)
 BTF_ID(func, bpf_lsm_bprm_committed_creds)
 BTF_ID(func, bpf_lsm_bprm_committing_creds)
-BTF_ID(func, bpf_lsm_bprm_creds_for_exec)
-BTF_ID(func, bpf_lsm_bprm_creds_from_file)
+/*
+ * bprm_creds_for_exec and bprm_creds_from_file do not exist in this tree:
+ * its lsm_hook_defs.h still has the older bprm_set_creds/bprm_check_security
+ * pair, so no bpf_lsm_* stubs are generated for those names.
+ */
 BTF_ID(func, bpf_lsm_capget)
 BTF_ID(func, bpf_lsm_capset)
 BTF_ID(func, bpf_lsm_cred_prepare)
@@ -177,7 +180,7 @@ BTF_ID(func, bpf_lsm_key_free)
 
 BTF_ID(func, bpf_lsm_mmap_file)
 BTF_ID(func, bpf_lsm_netlink_send)
-BTF_ID(func, bpf_lsm_path_notify)
+/* bpf_lsm_path_notify: this tree has no path_notify LSM hook. */
 BTF_ID(func, bpf_lsm_release_secctx)
 BTF_ID(func, bpf_lsm_sb_alloc_security)
 BTF_ID(func, bpf_lsm_sb_eat_lsm_opts)

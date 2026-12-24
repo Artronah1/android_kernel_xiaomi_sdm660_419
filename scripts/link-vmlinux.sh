@@ -104,6 +104,13 @@ vmlinux_link()
 {
     local lds="${objtree}/${KBUILD_LDS}"
     local objects
+    local ldflags="${KBUILD_LDFLAGS} ${LDFLAGS_vmlinux}"
+
+    # BTF generation (gen_btf) needs DWARF, but the default vmlinux link
+    # strips it (--strip-debug). Drop the strip for that one link.
+    if [ -n "${VMLINUX_LINK_NO_STRIP}" ]; then
+        ldflags=$(printf '%s\n' "${ldflags}" | sed 's/--strip-debug//g')
+    fi
 
     if [ "${SRCARCH}" != "um" ]; then
         if [ -n "${CONFIG_LTO_CLANG}" ]; then
@@ -122,7 +129,7 @@ vmlinux_link()
                 ${@:2}"
         fi
 
-        ${LD} ${KBUILD_LDFLAGS} ${LDFLAGS_vmlinux} -o ${1} \
+        ${LD} ${ldflags} -o ${1} \
             -T ${lds} ${objects}
     else
         objects="-Wl,--whole-archive        \
@@ -159,9 +166,24 @@ gen_btf()
 		return 1
 	fi
 
+	# This kernel understands BTF kinds up to DATASEC (a 5.10 era subset).
+	# Modern pahole emits DECL_TAG/TYPE_TAG/ENUM64 by default; suppress
+	# them so the kernel's BTF verifier accepts the generated .BTF.
+	local pahole_btf_flags=
+	if [ "${pahole_ver}" -ge "124" ]; then
+		pahole_btf_flags="--skip_encoding_btf_decl_tag \
+			--skip_encoding_btf_type_tag \
+			--skip_encoding_btf_enum64"
+	elif [ "${pahole_ver}" -ge "122" ]; then
+		pahole_btf_flags="--skip_encoding_btf_decl_tag \
+			--skip_encoding_btf_type_tag"
+	fi
+
 	info "BTF" ${2}
+	VMLINUX_LINK_NO_STRIP=1
 	vmlinux_link ${1}
-	LLVM_OBJCOPY=${OBJCOPY} ${PAHOLE} -J ${1}
+	VMLINUX_LINK_NO_STRIP=
+	LLVM_OBJCOPY=${OBJCOPY} ${PAHOLE} -J ${pahole_btf_flags} ${1}
 
 	# Create ${2} which contains just .BTF section but no symbols. Add
 	# SHF_ALLOC because .BTF will be part of the vmlinux image. --strip-all
