@@ -805,7 +805,15 @@ emit_cond_jmp:
 		u64 imm64;
 
 		imm64 = (u64)insn1.imm << 32 | (u32)imm;
-		emit_a64_mov_i64(dst, imm64, ctx);
+		/* For a function-pointer load (BPF_PSEUDO_FUNC) the value is
+		 * patched by jit_subprogs() between the first and the second
+		 * JIT pass, so it must be emitted with a fixed-length sequence
+		 * to keep both passes the same size.
+		 */
+		if (insn->src_reg == BPF_PSEUDO_FUNC)
+			emit_addr_mov_i64(dst, imm64, ctx);
+		else
+			emit_a64_mov_i64(dst, imm64, ctx);
 
 		return 1;
 	}
