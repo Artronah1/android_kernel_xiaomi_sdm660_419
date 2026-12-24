@@ -80,6 +80,14 @@ struct xdp_buff {
 	u32 frame_sz; /* frame size to deduce data_hard_end/reserved tailroom*/
 };
 
+/* Return the total length of the XDP buffer.  This 4.19 tree has no XDP
+ * multi-buffer support, so the length is simply data_end - data.
+ */
+static __always_inline unsigned int xdp_get_buff_len(struct xdp_buff *xdp)
+{
+	return xdp->data_end - xdp->data;
+}
+
 /* Reserve memory area at end-of data area.
  *
  * This macro reserves tailroom in the XDP buffer by limiting the
