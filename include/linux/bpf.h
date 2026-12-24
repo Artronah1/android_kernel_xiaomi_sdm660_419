@@ -25,6 +25,7 @@
 #include <linux/slab.h>
 
 struct bpf_verifier_env;
+struct bpf_func_state;
 struct bpf_verifier_log;
 struct perf_event;
 struct bpf_prog;
@@ -308,6 +309,8 @@ enum bpf_arg_type {
 	ARG_PTR_TO_FIXED_SIZE_MEM,	/* pointer to valid memory of size known
 					 * at compile time
 					 */
+	ARG_PTR_TO_FUNC,	/* pointer to a bpf program function */
+	ARG_PTR_TO_STACK_OR_NULL,	/* pointer to stack or NULL */
 	__BPF_ARG_TYPE_MAX,
 };
 
@@ -446,6 +449,7 @@ enum bpf_reg_type {
 	PTR_TO_RDWR_BUF,	 /* reg points to a read/write buffer */
 	PTR_TO_RDWR_BUF_OR_NULL, /* reg points to a read/write buffer or NULL */
 	PTR_TO_PERCPU_BTF_ID,	 /* reg points to a percpu kernel variable */
+	PTR_TO_FUNC,		 /* reg points to a bpf program function */
 };
 
 /* The information passed from prog-specific *_is_valid_access
