@@ -1,0 +1,6 @@
+id=artronah-fscc-off
+name=Artronah FSCC Off
+version=v1.0
+versionCode=1
+author=Artronah
+description=Keep SkyScene's FSCC (fscache-ctrl) disabled. FSCC mlock()s ~250-350MB of hot system files (framework.jar, core libs, Adreno blobs) into RAM so they are never reclaimable; on a 2.8GB device that is ~12% of RAM stolen from apps, and lmkd then kills apps instead. SkyScene's mem_opt_main.sh starts it unconditionally (no panel toggle), so this hook kills it after boot and re-asserts for ~2min. Disable with: touch /data/adb/modules/artronah-fscc-off/disable. Trade-off: slightly slower cold app starts.
